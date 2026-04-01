@@ -6,6 +6,7 @@
 #ifdef HAS_SFML
     #include "GraphicalDisplay.h"
     #include "GraphicalInputManager.h"
+    #include "SpriteManager.h"
 #endif
 
 #include <iostream>
@@ -16,11 +17,11 @@
  *
  * Propose au joueur de choisir entre le mode terminal (texte)
  * et le mode graphique (SFML, si disponible).
- * Puis crée les composants d'affichage et d'entrée correspondants
- * et lance le jeu.
+ * En mode graphique, propose ensuite un choix de theme visuel
+ * (medieval ou sci-fi) pour charger les sprites correspondants.
  */
 int main() {
-    int mode = 1;  // 1 = texte par défaut
+    int mode = 1;  // 1 = texte par defaut
 
 #ifdef HAS_SFML
     // Proposer le choix du mode d'affichage
@@ -40,7 +41,7 @@ int main() {
     }
 #endif
 
-    // Créer les composants selon le mode choisi
+    // Creer les composants selon le mode choisi
     IDisplay* display = nullptr;
     IInputManager* inputManager = nullptr;
 
@@ -53,6 +54,12 @@ int main() {
     else {
         // --- Mode graphique SFML ---
         GraphicalDisplay* gfxDisplay = new GraphicalDisplay();
+        gfxDisplay->init();
+
+        // Choix du theme visuel (medieval ou sci-fi)
+        GameTheme theme = gfxDisplay->showThemeMenu();
+        gfxDisplay->loadTheme(theme);
+
         display = gfxDisplay;
         inputManager = new GraphicalInputManager(gfxDisplay->getWindow());
     }

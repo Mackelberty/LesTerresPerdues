@@ -6,9 +6,10 @@
 #include "Utils.h"
 #include <vector>
 #include <string>
+#include <iostream>
 
 // ============================================================
-// Implémentation de l'affichage graphique SFML 3.x
+// Implementation de l'affichage graphique SFML 3.x
 // ============================================================
 
 GraphicalDisplay::GraphicalDisplay()
@@ -36,6 +37,10 @@ bool GraphicalDisplay::loadFont() {
 }
 
 void GraphicalDisplay::init() {
+    // Eviter de recreer la fenetre si deja ouverte
+    // (init() est appele dans main.cpp puis dans Game::run())
+    if (window.isOpen()) return;
+
     windowWidth = VIEW_WIDTH * TILE_PX;
     windowHeight = (VIEW_HEIGHT + 5) * TILE_PX;  // +5 lignes pour le HUD
 
@@ -46,6 +51,86 @@ void GraphicalDisplay::init() {
 
     fontLoaded = loadFont();
 }
+
+void GraphicalDisplay::loadTheme(GameTheme theme) {
+    if (!sprites.loadTheme(theme)) {
+        std::cerr << "[GraphicalDisplay] Sprites non charges, "
+                     "utilisation du mode caracteres.\n";
+    }
+}
+
+// ============================================================
+// Menu de selection du theme
+// ============================================================
+
+GameTheme GraphicalDisplay::showThemeMenu() {
+    while (window.isOpen()) {
+        window.clear(sf::Color(15, 15, 35));
+
+        if (fontLoaded) {
+            sf::Text title(font, "CHOIX DU THEME", 30);
+            title.setFillColor(sf::Color(255, 220, 100));
+            title.setStyle(sf::Text::Bold);
+            title.setPosition(sf::Vector2f(
+                windowWidth / 2.0f - title.getGlobalBounds().size.x / 2.0f, 50));
+            window.draw(title);
+
+            sf::Text sub(font, "Choisissez l'apparence du monde :", 16);
+            sub.setFillColor(sf::Color(150, 150, 180));
+            sub.setPosition(sf::Vector2f(
+                windowWidth / 2.0f - sub.getGlobalBounds().size.x / 2.0f, 110));
+            window.draw(sub);
+
+            // Option 1 : Medieval
+            sf::Text opt1(font, "1. Medieval / Fantasy", 22);
+            opt1.setFillColor(sf::Color(180, 140, 60));
+            opt1.setPosition(sf::Vector2f(windowWidth / 2.0f - 140.0f, 180));
+            window.draw(opt1);
+
+            sf::Text desc1(font, "   Tileset DawnLike - monde medieval classique", 13);
+            desc1.setFillColor(sf::Color(120, 120, 120));
+            desc1.setPosition(sf::Vector2f(windowWidth / 2.0f - 140.0f, 210));
+            window.draw(desc1);
+
+            // Option 2 : Sci-fi
+            sf::Text opt2(font, "2. Science-Fiction", 22);
+            opt2.setFillColor(sf::Color(60, 180, 200));
+            opt2.setPosition(sf::Vector2f(windowWidth / 2.0f - 140.0f, 260));
+            window.draw(opt2);
+
+            sf::Text desc2(font, "   Tileset Kenney 1-Bit - monde futuriste colore", 13);
+            desc2.setFillColor(sf::Color(120, 120, 120));
+            desc2.setPosition(sf::Vector2f(windowWidth / 2.0f - 140.0f, 290));
+            window.draw(desc2);
+
+            // Instructions
+            sf::Text hint(font, "[1] ou [2] pour choisir", 14);
+            hint.setFillColor(sf::Color(100, 100, 100));
+            hint.setPosition(sf::Vector2f(
+                windowWidth / 2.0f - hint.getGlobalBounds().size.x / 2.0f,
+                (float)(windowHeight - 40)));
+            window.draw(hint);
+        }
+
+        window.display();
+
+        // Attendre une touche
+        auto event = window.waitEvent();
+        if (!event.has_value()) continue;
+
+        if (event->is<sf::Event::Closed>()) return GameTheme::MEDIEVAL;
+
+        if (const auto* key = event->getIf<sf::Event::KeyPressed>()) {
+            if (key->code == sf::Keyboard::Key::Num1) return GameTheme::MEDIEVAL;
+            if (key->code == sf::Keyboard::Key::Num2) return GameTheme::SCIFI;
+        }
+    }
+    return GameTheme::MEDIEVAL;
+}
+
+// ============================================================
+// Couleurs de secours (si les sprites ne sont pas charges)
+// ============================================================
 
 sf::Color GraphicalDisplay::getTileColor(TileType type) const {
     switch (type) {
@@ -73,7 +158,7 @@ sf::Color GraphicalDisplay::getEntityColor(char symbol) const {
 void GraphicalDisplay::drawSymbol(int screenX, int screenY,
                                    char symbol, sf::Color color) {
     if (!fontLoaded) {
-        // Pas de police : dessiner un carré coloré
+        // Pas de police : dessiner un carre colore
         sf::RectangleShape shape(sf::Vector2f(
             sf::Vector2(TILE_PX - 4, TILE_PX - 4)));
         shape.setPosition(sf::Vector2f(
@@ -94,6 +179,10 @@ void GraphicalDisplay::drawSymbol(int screenX, int screenY,
     ));
     window.draw(text);
 }
+
+// ============================================================
+// HUD (barre de vie, stats, message)
+// ============================================================
 
 void GraphicalDisplay::drawHUD(const Player& player,
                                 const std::string& message) {
@@ -161,6 +250,10 @@ void GraphicalDisplay::drawHUD(const Player& player,
     }
 }
 
+// ============================================================
+// Rendu principal (carte + entites + HUD)
+// ============================================================
+
 void GraphicalDisplay::render(const World& world, const Player& player,
                                const std::string& message) {
     window.clear(sf::Color::Black);
@@ -170,6 +263,9 @@ void GraphicalDisplay::render(const World& world, const Player& player,
     int px = player.getX();
     int py = player.getY();
 
+    bool useSprites = sprites.isLoaded();
+
+    // Rectangle colore pour le mode fallback (sans sprites)
     sf::RectangleShape tile(sf::Vector2f(TILE_PX, TILE_PX));
 
     for (int dy = -halfH; dy <= halfH; dy++) {
@@ -179,19 +275,39 @@ void GraphicalDisplay::render(const World& world, const Player& player,
             int screenX = (dx + halfW) * TILE_PX;
             int screenY = (dy + halfH) * TILE_PX;
 
-            // Tuile de terrain
-            tile.setPosition(sf::Vector2f((float)screenX, (float)screenY));
-            tile.setFillColor(getTileColor(world.getTile(wx, wy)));
-            window.draw(tile);
+            TileType tileType = world.getTile(wx, wy);
 
-            // Entité ou joueur
+            if (useSprites) {
+                // --- Mode sprites ---
+                SpriteId tileSprite = SpriteManager::spriteForTile(tileType);
+                sprites.drawSprite(window, tileSprite,
+                                   (float)screenX, (float)screenY, (float)TILE_PX);
+            } else {
+                // --- Mode fallback (carres colores) ---
+                tile.setPosition(sf::Vector2f((float)screenX, (float)screenY));
+                tile.setFillColor(getTileColor(tileType));
+                window.draw(tile);
+            }
+
+            // Entite ou joueur
             if (dx == 0 && dy == 0) {
-                drawSymbol(screenX, screenY, '@', getEntityColor('@'));
+                if (useSprites) {
+                    sprites.drawSprite(window, SpriteId::PLAYER,
+                                       (float)screenX, (float)screenY, (float)TILE_PX);
+                } else {
+                    drawSymbol(screenX, screenY, '@', getEntityColor('@'));
+                }
             } else {
                 Entity* entity = world.getEntityAt(wx, wy);
                 if (entity != nullptr && entity->isAlive()) {
                     char sym = entity->getSymbol();
-                    drawSymbol(screenX, screenY, sym, getEntityColor(sym));
+                    if (useSprites) {
+                        SpriteId entSprite = SpriteManager::spriteForEntity(sym);
+                        sprites.drawSprite(window, entSprite,
+                                           (float)screenX, (float)screenY, (float)TILE_PX);
+                    } else {
+                        drawSymbol(screenX, screenY, sym, getEntityColor(sym));
+                    }
                 }
             }
         }
@@ -200,6 +316,10 @@ void GraphicalDisplay::render(const World& world, const Player& player,
     drawHUD(player, message);
     window.display();
 }
+
+// ============================================================
+// Ecran d'inventaire
+// ============================================================
 
 int GraphicalDisplay::showInventory(const Player& player) {
     const std::vector<InventoryItem>& items = player.getInventory().getItems();
@@ -266,6 +386,10 @@ int GraphicalDisplay::showInventory(const Player& player) {
     }
     return -1;
 }
+
+// ============================================================
+// Menu principal
+// ============================================================
 
 int GraphicalDisplay::showMainMenu() {
     while (window.isOpen()) {

@@ -75,6 +75,7 @@ if(SFML_FOUND)
     target_sources(${PROJECT_NAME} PRIVATE
         src/graphical/GraphicalDisplay.cpp
         src/graphical/GraphicalInputManager.cpp
+        src/graphical/SpriteManager.cpp
     )
 
     # Ajouter le répertoire d'inclusion graphique

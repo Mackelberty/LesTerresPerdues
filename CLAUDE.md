@@ -31,6 +31,7 @@ cmake --build build
 Executable : `build/Debug/LesTerresPerdues.exe`
 
 Au lancement, le programme propose le choix entre mode terminal et mode graphique (si SFML est disponible).
+En mode graphique, un second menu propose le choix du theme (medieval ou sci-fi).
 
 ## Architecture
 
@@ -40,10 +41,13 @@ Jeu terminal/graphique 2D en C++17 avec CMake. Monde infini par chunks de 16x16 
 
 ```
 src/
-  main.cpp          -- Point d'entree, choix du mode d'affichage
+  main.cpp          -- Point d'entree, choix du mode d'affichage et du theme
   core/             -- Logique de jeu partagee (independante de l'affichage)
   text/             -- Affichage terminal (TextDisplay, TextInputManager)
-  graphical/        -- Affichage SFML (GraphicalDisplay, GraphicalInputManager)
+  graphical/        -- Affichage SFML (GraphicalDisplay, GraphicalInputManager, SpriteManager)
+assets/
+  themes/medieval/  -- Sprites DawnLike 16x16 (CC-BY 4.0)
+  themes/scifi/     -- Sprites Kenney 1-Bit 16x16 (CC0)
 ```
 
 Le dossier `core/` ne connait pas le mode d'affichage : il utilise les interfaces
@@ -90,6 +94,13 @@ saves/default/
   chunks/
     chunk_X_Y.sav   -- terrain + entites (seulement si modifie)
 ```
+
+### Systeme de sprites (SpriteManager)
+
+Le `SpriteManager` charge des feuilles de sprites (spritesheets) et dessine
+des tuiles 16x16 extraites par coordonnees de grille. Chaque theme definit
+un mapping `SpriteId -> (fichier, colX, ligneY)`. Le `GraphicalDisplay` utilise
+les sprites si charges, sinon retombe sur le mode colore avec caracteres.
 
 ### Compilation conditionnelle SFML
 

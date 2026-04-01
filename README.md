@@ -21,13 +21,27 @@ Le jeu propose deux modes au lancement :
 2. **Graphique** : fenetre SFML avec tuiles colorees, police de caracteres
    et HUD graphique. Necessite l'installation de SFML.
 
+### Themes graphiques
+
+En mode graphique, le joueur choisit un theme visuel :
+
+- **Medieval / Fantasy** : tileset DawnLike (DragonDePlatino, CC-BY 4.0).
+  Sprites 16x16 colores dans un style fantasy classique.
+
+- **Science-Fiction** : tileset Kenney 1-Bit Colored (CC0).
+  Sprites 16x16 dans un style futuriste colore.
+
+Les sprites sont dans `assets/themes/medieval/` et `assets/themes/scifi/`.
+Le `SpriteManager` charge les feuilles de sprites et extrait les tuiles
+par coordonnees dans la grille (voir `SpriteManager.cpp`).
+
 ## Compilation
 
 ### Prerequis
 
 - CMake 3.10+
 - Compilateur C++17 (g++, clang++, MSVC)
-- (Optionnel) SFML 2.5+ pour le mode graphique
+- (Optionnel) SFML 3.x pour le mode graphique
 
 ### Mode texte uniquement
 
@@ -129,6 +143,12 @@ src/
   graphical/                 -- Affichage SFML
     GraphicalDisplay.h/cpp   -- Rendu fenetre avec tuiles
     GraphicalInputManager.h/cpp -- Evenements SFML
+    SpriteManager.h/cpp      -- Chargement et dessin des sprites par theme
+assets/
+  themes/
+    medieval/                -- Sprites DawnLike (fantasy 16x16)
+    scifi/                   -- Sprites Kenney 1-Bit (sci-fi 16x16)
+  CREDITS.txt               -- Attribution des assets
 ```
 
 ### Separation des responsabilites

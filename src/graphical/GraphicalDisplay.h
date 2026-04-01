@@ -3,6 +3,7 @@
 
 #include "IDisplay.h"
 #include "Tile.h"
+#include "SpriteManager.h"
 #include <SFML/Graphics.hpp>
 #include <string>
 
@@ -11,14 +12,18 @@
 // ============================================================
 
 /**
- * @brief Affichage du jeu dans une fenêtre graphique avec SFML.
+ * @brief Affichage du jeu dans une fenetre graphique avec SFML.
  *
- * Chaque tuile est représentée par un carré coloré de TILE_PX pixels.
- * Les entités sont affichées comme des caractères par-dessus les tuiles.
- * Un HUD en bas de la fenêtre montre les stats du joueur.
+ * Deux modes de rendu possibles :
+ * - Avec sprites : utilise des feuilles de sprites (tilesets) selon
+ *   le theme choisi (medieval ou sci-fi).
+ * - Sans sprites (fallback) : dessine des carres colores avec des
+ *   caracteres par-dessus, comme dans la version precedente.
  *
- * Cette classe possède la fenêtre SFML (sf::RenderWindow).
- * Le GraphicalInputManager reçoit une référence vers cette fenêtre.
+ * Un HUD en bas de la fenetre montre les stats du joueur.
+ *
+ * Cette classe possede la fenetre SFML (sf::RenderWindow).
+ * Le GraphicalInputManager recoit une reference vers cette fenetre.
  */
 class GraphicalDisplay : public IDisplay {
 private:
@@ -30,6 +35,8 @@ private:
 
     int windowWidth;
     int windowHeight;
+
+    SpriteManager sprites;  // Gestionnaire de sprites pour le theme
 
     bool loadFont();
     sf::Color getTileColor(TileType type) const;
@@ -45,6 +52,18 @@ public:
                 const std::string& message) override;
     int showInventory(const Player& player) override;
     int showMainMenu() override;
+
+    /**
+     * @brief Affiche le menu de selection du theme graphique.
+     * @return Le theme choisi par le joueur.
+     */
+    GameTheme showThemeMenu();
+
+    /**
+     * @brief Charge les sprites du theme choisi.
+     * @param theme Le theme a utiliser.
+     */
+    void loadTheme(GameTheme theme);
 
     sf::RenderWindow& getWindow();
 };

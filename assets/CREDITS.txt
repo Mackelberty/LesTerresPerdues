@@ -1,0 +1,16 @@
+================================================================
+ CREDITS - Assets graphiques utilises dans Les Terres Perdues
+================================================================
+
+--- Theme Medieval ---
+Nom     : DawnLike - 16x16 Universal Rogue-like Tileset v1.81
+Auteur  : DragonDePlatino
+Palette : DawnBringer
+Licence : CC-BY 4.0
+Source  : https://opengameart.org/content/dawnlike-16x16-universal-rogue-like-tileset-v181
+
+--- Theme Science-Fiction ---
+Nom     : 1-Bit Pack (Colored)
+Auteur  : Kenney (www.kenney.nl)
+Licence : CC0 (domaine public)
+Source  : https://kenney.nl/assets/1-bit-pack
