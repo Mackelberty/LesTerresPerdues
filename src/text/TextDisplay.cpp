@@ -1,4 +1,4 @@
-#include "Display.h"
+#include "TextDisplay.h"
 #include "World.h"
 #include "Player.h"
 #include "Chunk.h"
@@ -19,27 +19,24 @@
 // Implémentation de l'affichage terminal
 // ============================================================
 
-Display::Display() {}
+TextDisplay::TextDisplay() {}
 
-void Display::init() const {
+void TextDisplay::init() {
 #ifdef _WIN32
-    // Activer le support des codes ANSI dans le terminal Windows
+    // Activer les codes ANSI sur le terminal Windows
     HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
     DWORD dwMode = 0;
     GetConsoleMode(hOut, &dwMode);
     SetConsoleMode(hOut, dwMode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
-
-    // Configurer la console pour UTF-8
     SetConsoleOutputCP(65001);
 #endif
 }
 
-void Display::clearScreen() const {
-    // Code ANSI : effacer l'écran et placer le curseur en haut à gauche
+void TextDisplay::clearScreen() const {
     std::cout << "\033[2J\033[H";
 }
 
-std::string Display::getColorCode(char c) const {
+std::string TextDisplay::getColorCode(char c) const {
     switch (c) {
         case 'T':                       return "\033[32m";   // Vert - foret
         case '~':                       return "\033[34m";   // Bleu - eau
@@ -51,12 +48,12 @@ std::string Display::getColorCode(char c) const {
         case '!': case '*':
         case '%': case '/':             return "\033[93m";   // Jaune vif - objets
         case 'r': case 'C': case 'a':  return "\033[33m";   // Jaune - animaux
-        default:                        return "\033[0m";    // Couleur par defaut
+        default:                        return "\033[0m";
     }
 }
 
-void Display::render(const World& world, const Player& player,
-                     const std::string& message) const {
+void TextDisplay::render(const World& world, const Player& player,
+                         const std::string& message) {
     clearScreen();
 
     int halfW = VIEW_WIDTH / 2;
@@ -64,42 +61,33 @@ void Display::render(const World& world, const Player& player,
     int px = player.getX();
     int py = player.getY();
 
-    // --- Titre ---
-    std::cout << "\033[1m  === Les Terres Perdues ===\033[0m\n\n";
+    std::cout << "\033[1m  === Les Terres Perdues (Terminal) ===\033[0m\n\n";
 
-    // --- Carte du monde ---
     for (int dy = -halfH; dy <= halfH; dy++) {
         std::cout << "  ";
         for (int dx = -halfW; dx <= halfW; dx++) {
             int wx = px + dx;
             int wy = py + dy;
-
             char displayChar;
 
             if (dx == 0 && dy == 0) {
-                // Le joueur est toujours au centre
                 displayChar = '@';
             } else {
-                // Vérifier s'il y a une entité visible
                 Entity* entity = world.getEntityAt(wx, wy);
                 if (entity != nullptr && entity->isAlive()) {
                     displayChar = entity->getSymbol();
                 } else {
-                    // Sinon, afficher le terrain
                     displayChar = tileToChar(world.getTile(wx, wy));
                 }
             }
 
-            // Afficher le caractère avec sa couleur
             std::cout << getColorCode(displayChar) << displayChar << "\033[0m";
         }
         std::cout << "\n";
     }
 
-    // --- Interface utilisateur ---
+    // Barre de vie
     std::cout << "\n  PV: ";
-
-    // Barre de vie graphique
     int barLength = 20;
     int filled = 0;
     if (player.getMaxHP() > 0) {
@@ -109,24 +97,20 @@ void Display::render(const World& world, const Player& player,
     for (int i = 0; i < barLength; i++) {
         std::cout << (i < filled ? "#" : "-");
     }
-    std::cout << "\033[0m ";
-    std::cout << player.getHP() << "/" << player.getMaxHP();
+    std::cout << "\033[0m " << player.getHP() << "/" << player.getMaxHP();
     std::cout << "  ATQ: " << player.getTotalAttack();
     std::cout << "  Artefacts: " << player.getInventory().countArtifacts()
               << "/" << ARTIFACTS_TO_WIN << "\n";
 
-    // --- Message de jeu ---
     if (!message.empty()) {
         std::cout << "\n  \033[1m" << message << "\033[0m\n";
     }
 
-    // --- Controles ---
     std::cout << "\n  [Z/Q/S/D] Deplacer  [I] Inventaire  [F5] Sauvegarder  [Echap] Quitter\n";
 }
 
-int Display::showInventory(const Player& player) const {
+int TextDisplay::showInventory(const Player& player) {
     clearScreen();
-
     const std::vector<InventoryItem>& items = player.getInventory().getItems();
 
     std::cout << "\033[1m  === Inventaire ===\033[0m\n\n";
@@ -136,18 +120,13 @@ int Display::showInventory(const Player& player) const {
     } else {
         for (int i = 0; i < (int)items.size(); i++) {
             std::cout << "  " << (i + 1) << ". ";
-
-            // Afficher le type entre crochets
             switch (items[i].type) {
                 case ItemType::POTION:   std::cout << "[Potion] "; break;
                 case ItemType::FOOD:     std::cout << "[Nourriture] "; break;
                 case ItemType::ARTIFACT: std::cout << "[Artefact] "; break;
                 case ItemType::WEAPON:   std::cout << "[Arme] "; break;
             }
-
             std::cout << items[i].name;
-
-            // Afficher l'effet pour les consommables
             if (items[i].type == ItemType::POTION || items[i].type == ItemType::FOOD) {
                 std::cout << " (+" << items[i].value << " PV)";
             }
@@ -157,7 +136,6 @@ int Display::showInventory(const Player& player) const {
 
     std::cout << "\n  [1-9] Utiliser un objet  [Autre touche] Retour\n";
 
-    // Attendre une touche
 #ifdef _WIN32
     char c = _getch();
 #else
@@ -170,15 +148,12 @@ int Display::showInventory(const Player& player) const {
     tcsetattr(STDIN_FILENO, TCSANOW, &oldAttr);
 #endif
 
-    if (c >= '1' && c <= '9') {
-        return (c - '1');  // Convertir '1'-'9' en index 0-8
-    }
-    return -1;  // Annulé
+    if (c >= '1' && c <= '9') return (c - '1');
+    return -1;
 }
 
-int Display::showMainMenu() const {
+int TextDisplay::showMainMenu() {
     clearScreen();
-
     std::cout << "\033[1m\n";
     std::cout << "    ================================================\n";
     std::cout << "              LES TERRES PERDUES\n";
@@ -203,7 +178,6 @@ int Display::showMainMenu() const {
 #endif
 
     std::cout << c << "\n";
-
     if (c == '1') return 1;
     if (c == '2') return 2;
     if (c == '3') return 3;

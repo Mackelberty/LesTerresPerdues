@@ -11,8 +11,10 @@
 // Implémentation de la boucle de jeu
 // ============================================================
 
-Game::Game()
-    : world(nullptr), player(nullptr), savePath("saves/default"),
+Game::Game(IDisplay* disp, IInputManager* input)
+    : world(nullptr), player(nullptr),
+      display(disp), inputManager(input),
+      savePath("saves/default"),
       running(true), gameOver(false) {
 }
 
@@ -22,11 +24,11 @@ Game::~Game() {
 }
 
 void Game::run() {
-    display.init();
+    display->init();
 
     // Boucle du menu principal
     while (running) {
-        int choice = display.showMainMenu();
+        int choice = display->showMainMenu();
 
         switch (choice) {
             case 1:
@@ -34,9 +36,7 @@ void Game::run() {
                 break;
             case 2:
                 if (!loadGame()) {
-                    std::cout << "\n  Aucune sauvegarde trouvee."
-                              << " Appuyez sur une touche...\n";
-                    InputManager::getAction();
+                    // Pas de sauvegarde : on revient au menu
                     continue;
                 }
                 break;
@@ -54,42 +54,31 @@ void Game::run() {
         gameOver = false;
 
         while (running && !gameOver) {
-            // Charger/décharger les chunks autour du joueur
             world->updateChunkLoading(player->getX(), player->getY());
 
-            // Afficher le monde et l'interface
-            display.render(*world, *player, message);
+            display->render(*world, *player, message);
             message = "";
 
-            // Vérifier la condition de victoire
+            // Condition de victoire
             if (player->hasWon()) {
                 message = "VICTOIRE ! Vous avez trouve tous les artefacts anciens !";
-                display.render(*world, *player, message);
-                std::cout << "\n  Appuyez sur une touche pour continuer...\n";
-                InputManager::getAction();
+                display->render(*world, *player, message);
+                inputManager->getAction();  // Attendre une touche
                 gameOver = true;
                 continue;
             }
 
             // Lire l'action du joueur (bloquant)
-            Action action = InputManager::getAction();
+            Action action = inputManager->getAction();
 
             switch (action) {
-                case Action::MOVE_UP:
-                    handleMove(0, -1);
-                    break;
-                case Action::MOVE_DOWN:
-                    handleMove(0, 1);
-                    break;
-                case Action::MOVE_LEFT:
-                    handleMove(-1, 0);
-                    break;
-                case Action::MOVE_RIGHT:
-                    handleMove(1, 0);
-                    break;
+                case Action::MOVE_UP:    handleMove(0, -1); break;
+                case Action::MOVE_DOWN:  handleMove(0, 1);  break;
+                case Action::MOVE_LEFT:  handleMove(-1, 0); break;
+                case Action::MOVE_RIGHT: handleMove(1, 0);  break;
 
                 case Action::INVENTORY: {
-                    int idx = display.showInventory(*player);
+                    int idx = display->showInventory(*player);
                     if (idx >= 0) {
                         if (player->useItem(idx)) {
                             message = "Objet utilise. PV: "
@@ -115,12 +104,11 @@ void Game::run() {
                     break;
             }
 
-            // Vérifier si le joueur est mort
+            // Vérifier la mort du joueur
             if (!player->isAlive()) {
                 message = "GAME OVER - Vous etes mort...";
-                display.render(*world, *player, message);
-                std::cout << "\n  Appuyez sur une touche pour continuer...\n";
-                InputManager::getAction();
+                display->render(*world, *player, message);
+                inputManager->getAction();
                 gameOver = true;
             }
         }
@@ -137,17 +125,13 @@ void Game::newGame() {
     delete world;
     delete player;
 
-    // Graine aléatoire basée sur l'heure actuelle
     unsigned int seed = (unsigned int)time(nullptr);
-
     world = new World(seed, savePath);
     player = new Player(0, 0);
 
-    // Charger les chunks initiaux autour de (0, 0)
     world->updateChunkLoading(0, 0);
 
     // Trouver un emplacement traversable pour le joueur
-    // On cherche en spirale autour de l'origine
     for (int r = 0; r < 20; r++) {
         for (int dx = -r; dx <= r; dx++) {
             for (int dy = -r; dy <= r; dy++) {
@@ -159,7 +143,6 @@ void Game::newGame() {
             }
         }
     }
-    // En dernier recours, rester à (0, 0)
 }
 
 bool Game::loadGame() {
@@ -181,76 +164,51 @@ void Game::handleMove(int dx, int dy) {
     int newX = player->getX() + dx;
     int newY = player->getY() + dy;
 
-    // Vérifier si le terrain est traversable
     if (!isWalkable(world->getTile(newX, newY))) {
         message = "Passage bloque !";
         return;
     }
 
-    // Vérifier s'il y a une entité à la destination
     Entity* entity = world->getEntityAt(newX, newY);
 
     if (entity != nullptr && entity->isAlive()) {
         switch (entity->getType()) {
             case EntityType::MONSTER:
-                // Le joueur entre en combat (ne se déplace pas)
                 handleCombat(dynamic_cast<Monster*>(entity));
                 break;
-
             case EntityType::NPC:
-                // Interaction avec le PNJ (ne se déplace pas)
                 handleNPCInteraction(dynamic_cast<NPC*>(entity));
                 break;
-
             case EntityType::ITEM:
-                // Ramasser l'objet et se déplacer
                 handleItemPickup(dynamic_cast<Item*>(entity));
                 player->setPosition(newX, newY);
                 break;
-
             default:
                 player->setPosition(newX, newY);
                 break;
         }
     } else {
-        // Case libre, se déplacer
         player->setPosition(newX, newY);
     }
 
-    // Après le déplacement du joueur, mettre à jour le monde
     updateWorld();
 }
 
 void Game::handleCombat(Monster* monster) {
     if (monster == nullptr) return;
 
-    // Le joueur frappe le monstre
     monster->takeDamage(player->getTotalAttack());
 
     if (!monster->isAlive()) {
-        // Monstre vaincu ! Récupérer le butin
         message = monster->getName() + " vaincu ! ";
 
-        // Créer l'objet lâché en fonction du type du monstre
         std::string dropName;
         int dropValue;
         switch (monster->getDropType()) {
-            case ItemType::POTION:
-                dropName = "Potion";
-                dropValue = 10;
-                break;
-            case ItemType::FOOD:
-                dropName = "Viande";
-                dropValue = 5;
-                break;
-            case ItemType::WEAPON:
-                dropName = "Lame";
-                dropValue = 2;
-                break;
-            default:
-                dropName = "Objet";
-                dropValue = 1;
-                break;
+            case ItemType::POTION:  dropName = "Potion"; dropValue = 10; break;
+            case ItemType::FOOD:    dropName = "Viande"; dropValue = 5;  break;
+            case ItemType::WEAPON:  dropName = "Lame";   dropValue = 2;  break;
+            default:                dropName = "Objet";  dropValue = 1;  break;
         }
 
         InventoryItem drop;
@@ -261,9 +219,7 @@ void Game::handleCombat(Monster* monster) {
 
         message += "Vous obtenez : " + dropName;
         world->removeEntity(monster);
-
     } else {
-        // Le monstre survit et riposte
         player->takeDamage(monster->getAttackPower());
         message = "Combat avec " + monster->getName() + " ! "
                 + "PV monstre: " + std::to_string(monster->getHP())
@@ -301,10 +257,8 @@ void Game::handleItemPickup(Item* item) {
 }
 
 void Game::updateWorld() {
-    // Déplacer les créatures
     world->updateCreatures(player->getX(), player->getY());
 
-    // Les monstres adjacents au joueur l'attaquent
     std::vector<Entity*> monsters = world->getMonstersAdjacentTo(
         player->getX(), player->getY());
 

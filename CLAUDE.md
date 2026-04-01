@@ -13,32 +13,49 @@ Claude doit generer du code et de la documentation **en francais** (commentaires
 
 ## Build
 
+### Mode texte seul (sans dependance)
 ```bash
-mkdir build && cd build
-cmake .. && cmake --build .
+cmake -B build && cmake --build build
 ```
 
-Executable produit : `LesTerresPerdues` (ou `LesTerresPerdues.exe` sur Windows).
-
-## Lancer le jeu
-
+### Avec mode graphique SFML (recommande)
 ```bash
-./build/LesTerresPerdues
+# Installer SFML via vcpkg
+vcpkg install sfml:x64-windows
+
+# Compiler avec le toolchain vcpkg
+cmake -B build -DCMAKE_TOOLCHAIN_FILE=[chemin_vcpkg]/scripts/buildsystems/vcpkg.cmake
+cmake --build build
 ```
 
-Controles : ZQSD ou fleches, I (inventaire), F5 (sauvegarder), Echap (quitter).
+Executable : `build/Debug/LesTerresPerdues.exe`
+
+Au lancement, le programme propose le choix entre mode terminal et mode graphique (si SFML est disponible).
 
 ## Architecture
 
-Jeu terminal 2D en C++17 avec CMake. Monde infini par chunks de 16x16 tuiles.
+Jeu terminal/graphique 2D en C++17 avec CMake. Monde infini par chunks de 16x16 tuiles.
 
-### Composants principaux
+### Structure des dossiers
 
-- **Game** (`Game.h/cpp`) : Boucle de jeu, dispatch des actions, orchestration
-- **World** (`World.h/cpp`) : Gestion des chunks charges (map de Chunk*), chargement/dechargement dynamique
-- **Chunk** (`Chunk.h/cpp`) : Unite de monde, possede ses entites (new/delete), grille de TileType
-- **ProceduralGenerator** (`ProceduralGenerator.h/cpp`) : Bruit lisse deterministe (hash + interpolation bilineaire), generation terrain + entites
-- **SaveManager** (`SaveManager.h/cpp`) : Persistance fichiers texte (chunks modifies + joueur + graine)
+```
+src/
+  main.cpp          -- Point d'entree, choix du mode d'affichage
+  core/             -- Logique de jeu partagee (independante de l'affichage)
+  text/             -- Affichage terminal (TextDisplay, TextInputManager)
+  graphical/        -- Affichage SFML (GraphicalDisplay, GraphicalInputManager)
+```
+
+Le dossier `core/` ne connait pas le mode d'affichage : il utilise les interfaces
+`IDisplay` et `IInputManager`. C'est un exemple concret de polymorphisme.
+
+### Interfaces (polymorphisme)
+
+```
+IDisplay (interface abstraite)         IInputManager (interface abstraite)
+  |-- TextDisplay (terminal)             |-- TextInputManager (conio/_getch)
+  |-- GraphicalDisplay (SFML)            |-- GraphicalInputManager (sf::Event)
+```
 
 ### Hierarchie d'entites (OOP)
 
@@ -56,35 +73,26 @@ Entity (abstraite) -- posX, posY, symbol, name, alive
 
 - Les chunks possedent leurs entites (`vector<Entity*>`, delete dans le destructeur)
 - Le World possede ses chunks (`map<pair, Chunk*>`, delete dans le destructeur)
-- Copie interdite (delete copy constructor/operator=) sur Chunk, World, Game
-- Player::loadState() pour restaurer l'etat depuis une sauvegarde
+- Copie interdite (`= delete`) sur Chunk, World, Game
+- GraphicalInputManager reference la fenetre du GraphicalDisplay (non proprietaire)
 
 ### Generation procedurale
 
-Deux couches de bruit lisse (gridSize=10 pour elevation, gridSize=12 pour humidite) :
-- elevation < 0.25 → eau, > 0.78 → montagne
-- humidite > 0.60 → foret, < 0.30 → sable
-- reste → herbe
-
+Deux couches de bruit lisse (gridSize=10 pour elevation, gridSize=12 pour humidite).
 Entites generees par hash du chunk (0-4 par chunk). Artefacts rares (1/8 chunks).
 
 ### Persistance
 
 ```
 saves/default/
-  seed.sav          -- graine du monde (1 ligne)
+  seed.sav          -- graine du monde
   player.sav        -- position, PV, attaque, inventaire
   chunks/
     chunk_X_Y.sav   -- terrain + entites (seulement si modifie)
 ```
 
-## Criteres du projet (spec)
+### Compilation conditionnelle SFML
 
-| Critere | Poids |
-|---------|-------|
-| Conception OOP + UML | 20% |
-| Generation + monde infini | 20% |
-| Persistance + gameplay | 20% |
-| Jeu et creativite | 20% |
-| Travail de groupe | 20% |
-| Bonus (GUI, multijoueur, IA, crafting...) | Jusqu'a +1 pt |
+Le flag `HAS_SFML` est defini par CMake si SFML est trouve. Le code dans `main.cpp`
+utilise `#ifdef HAS_SFML` pour inclure ou non le mode graphique. Sans SFML, seul
+le mode texte est compile.

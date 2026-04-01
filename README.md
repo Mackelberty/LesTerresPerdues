@@ -11,34 +11,69 @@ passifs, de PNJ amicaux et d'objets a collecter.
 
 **Objectif** : trouver 5 artefacts anciens dissemines dans le monde.
 
-## Fonctionnalites
+## Deux modes d'affichage
 
-- **Monde infini** : le monde se genere au fur et a mesure de l'exploration
-  par un systeme de chunks charges dynamiquement autour du joueur.
-- **Generation procedurale** : terrain deterministe base sur du bruit lisse
-  (interpolation bilineaire). Deux couches de bruit (elevation, humidite)
-  determinent les biomes.
-- **Persistance** : les modifications du joueur (objets ramasces, monstres
-  tues) sont sauvegardees par chunk. Les zones non modifiees sont regenerees
-  a l'identique grace a la graine du monde.
-- **Combat** : systeme de combat au contact -- le joueur attaque en marchant
-  sur un monstre, et les monstres adjacents attaquent chaque tour.
-- **Inventaire** : collecte d'objets (potions, nourriture, armes, artefacts)
-  et utilisation depuis un menu d'inventaire.
-- **PNJ** : personnages non joueurs qui soignent ou donnent des indices.
+Le jeu propose deux modes au lancement :
+
+1. **Terminal** : affichage texte avec caracteres ASCII et couleurs ANSI.
+   Fonctionne partout, aucune dependance externe.
+
+2. **Graphique** : fenetre SFML avec tuiles colorees, police de caracteres
+   et HUD graphique. Necessite l'installation de SFML.
 
 ## Compilation
 
 ### Prerequis
 
-- CMake 3.10 ou superieur
+- CMake 3.10+
 - Compilateur C++17 (g++, clang++, MSVC)
+- (Optionnel) SFML 2.5+ pour le mode graphique
 
-### Instructions
+### Mode texte uniquement
 
 ```bash
-mkdir build
-cd build
+mkdir build && cd build
+cmake ..
+cmake --build .
+```
+
+### Avec mode graphique (SFML)
+
+#### Windows (vcpkg - recommande)
+
+```bash
+vcpkg install sfml:x64-windows
+mkdir build && cd build
+cmake .. -DCMAKE_TOOLCHAIN_FILE=[chemin_vcpkg]/scripts/buildsystems/vcpkg.cmake
+cmake --build .
+```
+
+#### Windows (telechargement manuel)
+
+1. Telecharger SFML depuis https://www.sfml-dev.org/download.php
+2. Extraire quelque part (ex: `C:/Libs/SFML-2.6.1`)
+3. Compiler :
+
+```bash
+mkdir build && cd build
+cmake .. -DSFML_DIR=C:/Libs/SFML-2.6.1/lib/cmake/SFML
+cmake --build .
+```
+
+#### Linux
+
+```bash
+sudo apt install libsfml-dev   # Debian/Ubuntu
+mkdir build && cd build
+cmake ..
+cmake --build .
+```
+
+#### macOS
+
+```bash
+brew install sfml
+mkdir build && cd build
 cmake ..
 cmake --build .
 ```
@@ -46,12 +81,12 @@ cmake --build .
 ### Execution
 
 ```bash
-# Linux / Mac
-./LesTerresPerdues
-
-# Windows
-LesTerresPerdues.exe
+./LesTerresPerdues     # Linux/Mac
+LesTerresPerdues.exe   # Windows
 ```
+
+Si SFML est installe, le programme propose le choix du mode.
+Sinon, il demarre directement en mode texte.
 
 ## Controles
 
@@ -69,29 +104,49 @@ LesTerresPerdues.exe
 
 ```
 src/
-  main.cpp                 - Point d'entree
-  Game.h/cpp               - Boucle de jeu, interactions
-  World.h/cpp              - Monde infini par chunks
-  Chunk.h/cpp              - Unite de terrain (16x16 tuiles)
-  ProceduralGenerator.h/cpp - Generation deterministe du terrain
-  Entity.h/cpp             - Classe de base abstraite des entites
-  Player.h/cpp             - Joueur (PV, attaque, inventaire)
-  Creature.h/cpp           - Classe de base des creatures
-  Monster.h/cpp            - Monstres hostiles (Slime, Loup, Dragon)
-  Animal.h/cpp             - Animaux passifs (Lapin, Cerf)
-  NPC.h/cpp                - Personnages non joueurs
-  Item.h/cpp               - Objets ramassables
-  Inventory.h/cpp          - Inventaire du joueur
-  Display.h/cpp            - Rendu terminal avec couleurs ANSI
-  SaveManager.h/cpp        - Sauvegarde/chargement fichiers texte
-  InputManager.h/cpp       - Lecture des entrees clavier
-  Tile.h                   - Types de terrain (enum)
-  Utils.h                  - Constantes et utilitaires
+  main.cpp                   -- Point d'entree + choix du mode
+  core/                      -- Logique de jeu partagee
+    IDisplay.h               -- Interface abstraite d'affichage
+    IInputManager.h          -- Interface abstraite d'entrees
+    Game.h/cpp               -- Boucle de jeu (utilise les interfaces)
+    World.h/cpp              -- Monde infini par chunks
+    Chunk.h/cpp              -- Unite de terrain (16x16)
+    ProceduralGenerator.h/cpp -- Generation deterministe
+    Entity.h/cpp             -- Classe de base abstraite
+    Player.h/cpp             -- Joueur
+    Creature.h/cpp           -- Creature de base
+    Monster.h/cpp            -- Monstres hostiles
+    Animal.h/cpp             -- Animaux passifs
+    NPC.h/cpp                -- Personnages non joueurs
+    Item.h/cpp               -- Objets ramassables
+    Inventory.h/cpp          -- Inventaire
+    SaveManager.h/cpp        -- Sauvegarde/chargement
+    Tile.h                   -- Types de terrain
+    Utils.h                  -- Constantes et utilitaires
+  text/                      -- Affichage terminal
+    TextDisplay.h/cpp        -- Rendu texte + couleurs ANSI
+    TextInputManager.h/cpp   -- Lecture clavier terminal
+  graphical/                 -- Affichage SFML
+    GraphicalDisplay.h/cpp   -- Rendu fenetre avec tuiles
+    GraphicalInputManager.h/cpp -- Evenements SFML
 ```
+
+### Separation des responsabilites
+
+Le dossier `core/` contient toute la logique de jeu. Il ne connait pas
+le mode d'affichage : il utilise les interfaces `IDisplay` et `IInputManager`.
+
+Les dossiers `text/` et `graphical/` implementent ces interfaces.
+Ajouter un nouveau mode d'affichage (ex: ncurses, SDL) revient a creer
+un nouveau dossier avec de nouvelles implementations, sans toucher au core.
 
 ## Hierarchie de classes
 
 ```
+IDisplay (interface)                  IInputManager (interface)
+  |-- TextDisplay                       |-- TextInputManager
+  |-- GraphicalDisplay                  |-- GraphicalInputManager
+
 Entity (abstraite)
   |-- Player
   |-- Creature (abstraite)
@@ -103,12 +158,10 @@ Entity (abstraite)
 
 ## Sauvegardes
 
-Les fichiers de sauvegarde sont en texte lisible :
-
 ```
 saves/default/
-  seed.sav          - Graine du monde
-  player.sav        - Etat du joueur
+  seed.sav          -- Graine du monde
+  player.sav        -- Etat du joueur
   chunks/
-    chunk_0_0.sav   - Chunks modifies uniquement
+    chunk_0_0.sav   -- Chunks modifies uniquement
 ```
