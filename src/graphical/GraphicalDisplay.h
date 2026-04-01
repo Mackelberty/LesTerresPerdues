@@ -43,6 +43,7 @@ private:
     sf::Color getEntityColor(char symbol) const;
     void drawSymbol(int screenX, int screenY, char symbol, sf::Color color);
     void drawHUD(const Player& player, const std::string& message);
+    void drawLegend(int hudY);
 
 public:
     GraphicalDisplay();

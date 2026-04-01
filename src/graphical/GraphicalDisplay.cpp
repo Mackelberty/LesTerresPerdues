@@ -42,7 +42,7 @@ void GraphicalDisplay::init() {
     if (window.isOpen()) return;
 
     windowWidth = VIEW_WIDTH * TILE_PX;
-    windowHeight = (VIEW_HEIGHT + 5) * TILE_PX;  // +5 lignes pour le HUD
+    windowHeight = (VIEW_HEIGHT + 9) * TILE_PX;  // +9 lignes pour le HUD + legende
 
     window.create(sf::VideoMode(sf::Vector2u(windowWidth, windowHeight)),
                   "Les Terres Perdues",
@@ -187,9 +187,10 @@ void GraphicalDisplay::drawSymbol(int screenX, int screenY,
 void GraphicalDisplay::drawHUD(const Player& player,
                                 const std::string& message) {
     int hudY = VIEW_HEIGHT * TILE_PX;
+    int hudHeight = 9 * TILE_PX;
 
     // Fond du HUD
-    sf::RectangleShape hudBg(sf::Vector2f((float)windowWidth, 5.0f * TILE_PX));
+    sf::RectangleShape hudBg(sf::Vector2f((float)windowWidth, (float)hudHeight));
     hudBg.setPosition(sf::Vector2f(0, (float)hudY));
     hudBg.setFillColor(sf::Color(20, 20, 30));
     window.draw(hudBg);
@@ -239,15 +240,140 @@ void GraphicalDisplay::drawHUD(const Player& player,
             window.draw(msgText);
         }
 
+        // ========================================================
+        // Legende des entites
+        // ========================================================
+        drawLegend(hudY);
+
         // Controles
         sf::Text ctrlText(font,
             "[ZQSD/Fleches] Deplacer  [I] Inventaire  "
             "[F5] Sauvegarder  [Echap] Quitter", 11);
         ctrlText.setFillColor(sf::Color(150, 150, 150));
         ctrlText.setPosition(sf::Vector2f(
-            10.0f, (float)(hudY + 5 * TILE_PX - 18)));
+            10.0f, (float)(hudY + hudHeight - 18)));
         window.draw(ctrlText);
     }
+}
+
+// ============================================================
+// Legende des entites et du terrain
+// ============================================================
+
+void GraphicalDisplay::drawLegend(int hudY) {
+    // La legende commence apres la barre de vie et le message
+    int legendY = hudY + 58;
+    bool useSprites = sprites.isLoaded();
+
+    // Taille des icones dans la legende (un peu plus petit que les tuiles)
+    const float iconSize = 14.0f;
+    const int fontSize = 10;
+    const int spacing = 6;   // espace entre icone et texte
+    const int gap = 12;      // espace entre entrees
+
+    // --- Structure d'une entree de legende ---
+    struct LegendEntry {
+        SpriteId spriteId;  // pour le mode sprite
+        char symbol;        // pour le mode fallback
+        const char* label;
+    };
+
+    // Ligne 1 : Terrain
+    LegendEntry terrain[] = {
+        {SpriteId::TERRAIN_GRASS,    ' ', "Herbe"},
+        {SpriteId::TERRAIN_FOREST,   ' ', "Foret"},
+        {SpriteId::TERRAIN_MOUNTAIN, ' ', "Montagne"},
+        {SpriteId::TERRAIN_WATER,    ' ', "Eau"},
+        {SpriteId::TERRAIN_SAND,     ' ', "Sable"},
+    };
+
+    // Ligne 2 : Creatures
+    LegendEntry creatures[] = {
+        {SpriteId::PLAYER,         '@', "Joueur"},
+        {SpriteId::MONSTER_SLIME,  'M', "Slime"},
+        {SpriteId::MONSTER_WOLF,   'W', "Loup"},
+        {SpriteId::MONSTER_DRAGON, 'D', "Dragon"},
+        {SpriteId::ANIMAL_RABBIT,  'r', "Lapin"},
+        {SpriteId::ANIMAL_DEER,    'C', "Cerf"},
+        {SpriteId::NPC,            '?', "PNJ"},
+    };
+
+    // Ligne 3 : Objets
+    LegendEntry items[] = {
+        {SpriteId::ITEM_POTION,   '!', "Potion"},
+        {SpriteId::ITEM_FOOD,     '%', "Nourriture"},
+        {SpriteId::ITEM_ARTIFACT, '*', "Artefact"},
+        {SpriteId::ITEM_WEAPON,   '/', "Arme"},
+    };
+
+    // Fonction locale pour dessiner une ligne de legende
+    // Retourne la position Y de la ligne suivante
+    auto drawLine = [&](LegendEntry* entries, int count, int y,
+                        const char* title, sf::Color titleColor) {
+        float x = 10.0f;
+
+        // Titre de la section
+        sf::Text titleText(font, title, fontSize + 1);
+        titleText.setFillColor(titleColor);
+        titleText.setStyle(sf::Text::Bold);
+        titleText.setPosition(sf::Vector2f(x, (float)y));
+        window.draw(titleText);
+        x += titleText.getGlobalBounds().size.x + gap;
+
+        for (int i = 0; i < count; i++) {
+            // Dessiner l'icone
+            if (useSprites) {
+                sprites.drawSprite(window, entries[i].spriteId,
+                                   x, (float)y, iconSize);
+            } else {
+                // Mode fallback : petit carre colore
+                sf::RectangleShape icon(sf::Vector2f(iconSize, iconSize));
+                icon.setPosition(sf::Vector2f(x, (float)y));
+
+                if (entries[i].symbol == ' ') {
+                    // Terrain : utiliser la couleur de terrain
+                    TileType tt = TileType::GRASS;
+                    if (entries[i].spriteId == SpriteId::TERRAIN_FOREST)   tt = TileType::FOREST;
+                    if (entries[i].spriteId == SpriteId::TERRAIN_MOUNTAIN) tt = TileType::MOUNTAIN;
+                    if (entries[i].spriteId == SpriteId::TERRAIN_WATER)    tt = TileType::WATER;
+                    if (entries[i].spriteId == SpriteId::TERRAIN_SAND)     tt = TileType::SAND;
+                    icon.setFillColor(getTileColor(tt));
+                } else {
+                    icon.setFillColor(getEntityColor(entries[i].symbol));
+                }
+                window.draw(icon);
+
+                // Caractere par-dessus pour les entites
+                if (entries[i].symbol != ' ') {
+                    sf::Text sym(font, std::string(1, entries[i].symbol), fontSize);
+                    sym.setFillColor(sf::Color::White);
+                    sym.setPosition(sf::Vector2f(x + 2.0f, (float)y - 1.0f));
+                    window.draw(sym);
+                }
+            }
+
+            // Label a cote de l'icone
+            sf::Text label(font, entries[i].label, fontSize);
+            label.setFillColor(sf::Color(180, 180, 180));
+            label.setPosition(sf::Vector2f(x + iconSize + spacing, (float)y + 1.0f));
+            window.draw(label);
+
+            x += iconSize + spacing + label.getGlobalBounds().size.x + gap;
+        }
+
+        return y + (int)iconSize + 4;
+    };
+
+    // Ligne separatrice
+    sf::RectangleShape sep(sf::Vector2f((float)(windowWidth - 20), 1.0f));
+    sep.setPosition(sf::Vector2f(10.0f, (float)(legendY - 4)));
+    sep.setFillColor(sf::Color(60, 60, 80));
+    window.draw(sep);
+
+    int y = legendY;
+    y = drawLine(terrain,   5, y, "Terrain :", sf::Color(100, 180, 100));
+    y = drawLine(creatures, 7, y, "Entites :", sf::Color(180, 100, 100));
+    drawLine(items, 4, y, "Objets :",  sf::Color(180, 180, 100));
 }
 
 // ============================================================
